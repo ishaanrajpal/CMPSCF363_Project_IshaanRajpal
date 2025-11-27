@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>University Demo – Student Manager</title>
+
+    <style>
+        /* In style css starts */
+        /* Basic global styles so everything uses the same modern font and box model */
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f5f7fb;
+        }
+
+        /* Main centered card that holds the whole app UI */
+        .page {
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 20px 24px 40px;
+            background: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            margin-top: 24px;
+            margin-bottom: 12px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 24px;
+        }
+
+        /* Layout for the form row so inputs stay on one line when possible */
+        .form-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .form-row input {
+            flex: 1;
+            min-width: 160px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid #ccd1dd;
+            font-size: 14px;
+        }
+
+        /* Base button style used by all buttons */
+        .btn {
+            display: inline-block;
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        /* Primary action button (Save / Update student) */
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+
+        /* grey button for Refresh, Cancel */
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #111827;
+        }
+
+        /* Red button for Delete */
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        /* Smaller version of buttons used inside the table */
+        .btn-sm {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        /* Toolbar wrapper for search box + refresh button */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Container that lets the search input grow */
+        .search-box {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 999px;
+            border: 1px solid #ccd1dd;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        thead {
+            background: #f3f4f6;
+        }
+
+        th, td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        /* Highlight row on hover to make it easier to read */
+        tbody tr:hover {
+            background: #f9fafb;
+        }
+
+        .pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #2563eb;
+            font-size: 11px;
+        }
+
+        /* Text under the form that shows the current mode (create vs edit) */
+        .status-text {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .status-text span {
+            font-weight: 600;
+        }
+
+        /* Visual chip that appears when we are editing an existing student */
+        .chip-editing {
+            color: #b45309;
+            background: #fffbeb;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 11px;
+            margin-left: 6px;
+        }
+
+        /* Message shown when the filtered list has no students */
+        .empty-state {
+            text-align: center;
+            padding: 18px 0;
+            color: #9ca3af;
+            font-size: 14px;
+        }
+          /* In style css ends */
+    </style>
+
+</head>
+<body>
+<div class="page">
+    <h1>University Demo</h1>
+    <div class="subtitle">
+        Student management panel (Spring Boot + REST API + MySQL)
+    </div>
+
+    <!-- Section for adding or editing a single student -->
+    <section>
+        <h2>Student Form</h2>
+        <form id="studentForm">
+            <!-- Hidden field to track which student we are editing -->
+            <input type="hidden" id="studentId" />
+
+            <div class="form-row">
+                <input id="name" placeholder="Full name" required />
+                <input id="email" placeholder="Email" type="email" required />
+                <input id="major" placeholder="Major" required />
+                <!-- Submit button either creates or updates based on mode -->
+                <button class="btn btn-primary" type="submit" id="saveBtn">Save Student</button>
+                <!-- Cancel button only visible while editing -->
+                <button class="btn btn-secondary" type="button" id="cancelEditBtn" style="display:none;">
+                    Cancel
+                </button>
+            </div>
+        </form>
+        <div class="status-text">
+            <!-- Label that tells the user if they are creating or editing -->
+            Mode: <span id="modeLabel">Create new student</span>
+        </div>
+    </section>
+
+    <!-- Section that shows the searchable table of all students -->
+    <section>
+        <h2>All Students</h2>
+
+        <div class="toolbar">
+            <div class="search-box">
+                <!-- Live search box that filters students as you type -->
+                <input id="searchInput" placeholder="Search by name, email, or major…" />
+            </div>
+            <div>
+                <button class="btn btn-secondary" id="refreshBtn">Refresh List</button>
+            </div>
+        </div>
+
+        <!-- Main table where the student rows are rendered -->
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Student</th>
+                <th>Email</th>
+                <th>Major</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody id="studentTableBody">
+            </tbody>
+        </table>
+
+        <!-- Friendly message when there is nothing to show -->
+        <div id="emptyState" class="empty-state" style="display:none;">
+            No students found. Try refreshing or adding a new student.
+        </div>
+    </section>
+</div>
+
+<script>
+    // Base URL for all student-related API calls
+    const baseUrl = "http://localhost:8080/api/students";
+
+    // Local array to store the list of students fetched from the backend
+    let students = [];
+    // Flag to track whether we are creating a new student or editing an existing one
+    let isEditing = false;
+
+    // Grab references to important DOM elements once at the top
+    const studentForm = document.getElementById("studentForm");
+    const studentIdInput = document.getElementById("studentId");
+    const nameInput = document.getElementById("name");
+    const emailInput = document.getElementById("email");
+    const majorInput = document.getElementById("major");
+    const saveBtn = document.getElementById("saveBtn");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const modeLabel = document.getElementById("modeLabel");
+
+    const searchInput = document.getElementById("searchInput");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const tableBody = document.getElementById("studentTableBody");
+    const emptyState = document.getElementById("emptyState");
+
+    // Load the full student list from the REST API
+    async function loadStudents() {
+        try {
+            const res = await fetch(baseUrl);
+            students = await res.json();
+            renderStudents();
+        } catch (err) {
+            console.error("Error loading students", err);
+            alert("Could not load students from server.");
+        }
+    }
+
+    // Render all students into the table and apply the current search filter
+    function renderStudents() {
+        const filter = searchInput.value.trim().toLowerCase();
+        let filtered = students;
+
+        if (filter) {
+            filtered = students.filter(s =>
+                (s.name && s.name.toLowerCase().includes(filter)) ||
+                (s.email && s.email.toLowerCase().includes(filter)) ||
+                (s.major && s.major.toLowerCase().includes(filter))
+            );
+        }
+
+        tableBody.innerHTML = "";
+
+        if (filtered.length === 0) {
+            emptyState.style.display = "block";
+            return;
+        } else {
+            emptyState.style.display = "none";
+        }
+
+        // Create a table row for each student
+        filtered.forEach(student => {
+            const tr = document.createElement("tr");
+
+            const tdId = document.createElement("td");
+            tdId.textContent = student.id;
+
+            const tdName = document.createElement("td");
+            tdName.textContent = student.name;
+
+            const tdEmail = document.createElement("td");
+            tdEmail.textContent = student.email;
+
+            const tdMajor = document.createElement("td");
+            tdMajor.innerHTML = `${student.major} <span class="pill">Student</span>`;
+
+            const tdActions = document.createElement("td");
+
+            // Edit button loads the student data back into the form
+            const editBtn = document.createElement("button");
+            editBtn.className = "btn btn-secondary btn-sm";
+            editBtn.textContent = "Edit";
+            editBtn.onclick = () => startEdit(student);
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.className = "btn btn-danger btn-sm";
+            deleteBtn.textContent = "Delete";
+            deleteBtn.style.marginLeft = "4px";
+            deleteBtn.onclick = () => deleteStudent(student.id);
+
+            tdActions.appendChild(editBtn);
+            tdActions.appendChild(deleteBtn);
+
+            tr.appendChild(tdId);
+            tr.appendChild(tdName);
+            tr.appendChild(tdEmail);
+            tr.appendChild(tdMajor);
+            tr.appendChild(tdActions);
+
+            tableBody.appendChild(tr);
+        });
+    }
+
+    // Put the selected student's information into the form for editing
+    function startEdit(student) {
+        isEditing = true;
+        studentIdInput.value = student.id;
+        nameInput.value = student.name || "";
+        emailInput.value = student.email || "";
+        majorInput.value = student.major || "";
+        saveBtn.textContent = "Update Student";
+        cancelEditBtn.style.display = "inline-block";
+        modeLabel.innerHTML = `Editing student #${student.id} <span class="chip-editing">Edit mode</span>`;
+    }
+
+    // Reset the form to the default "create new student" state
+    function resetForm() {
+        isEditing = false;
+        studentIdInput.value = "";
+        studentForm.reset();
+        saveBtn.textContent = "Save Student";
+        cancelEditBtn.style.display = "none";
+        modeLabel.textContent = "Create new student";
+    }
+
+    // Handle form submission for both creating and updating students
+    studentForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const payload = {
+            name: nameInput.value.trim(),
+            email: emailInput.value.trim(),
+            major: majorInput.value.trim()
+        };
+
+        if (!payload.name || !payload.email || !payload.major) {
+            alert("Please fill in all fields.");
+            return;
+        }
+
+        try {
+            if (!isEditing) {
+                // CREATE (POST) – add a new student through the API
+                const res = await fetch(baseUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error("Error creating student");
+                alert("Student added successfully.");
+            } else {
+                // UPDATE (PUT) – update the existing student using its id
+                const id = studentIdInput.value;
+                const res = await fetch(`${baseUrl}/${id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error("Error updating student");
+                alert("Student updated successfully.");
+            }
+
+            // After save/update, reload the list and reset the form
+            await loadStudents();
+            resetForm();
+        } catch (err) {
+            console.error(err);
+            alert("Something went wrong while saving the student.");
+        }
+    });
+
+    // When the user clicks Cancel, drop any changes and go back to create mode
+    cancelEditBtn.addEventListener("click", () => {
+        resetForm();
+    });
+
+    // Delete a student after asking the user to confirm the action
+    async function deleteStudent(id) {
+        const ok = confirm(`Are you sure you want to delete student #${id}?`);
+        if (!ok) return;
+
+        try {
+            const res = await fetch(`${baseUrl}/${id}`, {
+                method: "DELETE"
+            });
+            if (!res.ok) throw new Error("Error deleting student");
+            await loadStudents();
+        } catch (err) {
+            console.error(err);
+            alert("Could not delete student.");
+        }
+    }
+
+    // Re-render the table every time the search text changes
+    searchInput.addEventListener("input", () => {
+        renderStudents();
+    });
+
+    refreshBtn.addEventListener("click", () => {
+        loadStudents();
+    });
+
+    // Initial call when the page first loads to populate the table
+    loadStudents();
+</script>
+</body>
+</html>
